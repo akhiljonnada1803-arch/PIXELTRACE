@@ -56,6 +56,8 @@ def test_env(tmp_path: Path):
     image_service = ImageService(settings=test_settings, file_store=file_store)
     ai_detector = AIDetector(test_settings.MODELS_DIR / "ai_detector", test_settings.OUTPUTS_DIR)
     manip_detector = ManipulationDetector(test_settings.MODELS_DIR / "manipulation_detector", test_settings.OUTPUTS_DIR)
+    manip_detector._member2_adapter = None
+    manip_detector._member2_checked = True
     model_service = ModelService(ai_detector=ai_detector, manipulation_detector=manip_detector)
     forensic_service = ForensicService(settings=test_settings)
     report_service = ReportService(settings=test_settings)

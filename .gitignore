@@ -27,6 +27,10 @@ models/ai_detector/*.pt
 models/ai_detector/*.pth
 models/ai_detector/*.onnx
 models/ai_detector/*.safetensors
+models/ai_detector/*.bin
+models/ai_detector/finetuned/
+models/ai_detector/siglip2/
+frontend/src.zip
 models/manipulation_detector/*.pt
 models/manipulation_detector/*.pth
 models/manipulation_detector/*.onnx

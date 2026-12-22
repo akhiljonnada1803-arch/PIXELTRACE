@@ -92,6 +92,7 @@ class AnalysisStore:
                         localization_available=model_out.localization_available,
                         mask_path=model_out.mask_path,
                         heatmap_path=model_out.heatmap_path,
+                        modification_regions_json=json.dumps(model_out.modification_regions),
                         error=model_out.error,
                     )
                 )
@@ -186,6 +187,10 @@ class AnalysisStore:
                 artifacts["manipulation_heatmap"] = manip_out.heatmap_path
             if manip_out.localization_available and manip_out.mask_path:
                 artifacts["manipulation_mask"] = manip_out.mask_path
+            if manip_out.localization_available and manip_out.heatmap_path:
+                overlay_rel = f"{inv.analysis_id}/manipulation_overlay.png"
+                artifacts["manipulation_overlay"] = overlay_rel
+                artifacts["manipulation_highlight"] = f"{inv.analysis_id}/manipulation_highlight.png"
 
             fusion_rec = inv.fusion_result
             if fusion_rec is not None:
@@ -283,6 +288,7 @@ class AnalysisStore:
             confidence=rec.confidence,
             processing_time_ms=rec.processing_time_ms,
             localization_available=rec.localization_available,
+            modification_regions=json.loads(rec.modification_regions_json or "[]"),
             mask_path=rec.mask_path,
             heatmap_path=rec.heatmap_path,
             error=rec.error,

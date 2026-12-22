@@ -397,6 +397,7 @@ def train(config: Dict[str, Any], resume: bool = False) -> Dict[str, Any]:
         patch_size=patch_size,
         augment=False,
         ignore_label=ignore_label,
+        val_max_side=data_cfg.get("val_max_side", 1024),
         seed=seed,
     )
 
@@ -409,7 +410,7 @@ def train(config: Dict[str, Any], resume: bool = False) -> Dict[str, Any]:
     )
     val_loader = DataLoader(
         val_ds,
-        batch_size=batch_size,
+        batch_size=1,
         shuffle=False,
         num_workers=num_workers,
         pin_memory=bool(data_cfg.get("pin_memory", True) and device.type == "cuda"),

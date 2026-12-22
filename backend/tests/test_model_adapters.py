@@ -179,3 +179,53 @@ def predict(image_path, weights_path, analysis_id, outputs_dir, device="cpu"):
     )
     bad_path = detector.predict(img_path, "m12345680")
     assert bad_path.status == "failed"
+
+
+def test_manipulation_detector_member2_bridge_normalization(tmp_path: Path) -> None:
+    weights_dir = tmp_path / "manipulation_detector"
+    outputs_dir = tmp_path / "outputs"
+    weights_dir.mkdir()
+    outputs_dir.mkdir()
+
+    detector = ManipulationDetector(weights_dir=weights_dir, outputs_dir=outputs_dir, device="cpu")
+    img_path = _write_dummy_image(tmp_path / "sample.png")
+
+    # Mock Member 2 adapter returning absolute localization paths
+    out_dir = outputs_dir / "mbridge01"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    abs_mask = out_dir / "manipulation_mask.png"
+    abs_heat = out_dir / "manipulation_heatmap.png"
+    Image.new("L", (16, 16), 255).save(abs_mask)
+    Image.new("RGB", (16, 16), (255, 0, 0)).save(abs_heat)
+
+    class _FakeMember2Adapter:
+        model_name = "veritas_manipulation_detector"
+        model_version = "trufor-1.0.0"
+
+        def is_available(self) -> bool:
+            return True
+
+        def predict(self, image_path: Path, analysis_id: str) -> dict:
+            return {
+                "model_name": self.model_name,
+                "model_version": self.model_version,
+                "task": "manipulation",
+                "status": "success",
+                "prediction": "manipulated",
+                "confidence": 0.93,
+                "processing_time_ms": 25,
+                "localization_available": True,
+                "mask_path": abs_mask.as_posix(),
+                "heatmap_path": abs_heat.as_posix(),
+                "error": None,
+            }
+
+    detector._member2_adapter = _FakeMember2Adapter()
+    detector._member2_checked = True
+    assert detector.is_available() is True
+
+    res = detector.predict(img_path, "mbridge01")
+    assert res.status == "success"
+    assert res.mask_path == "mbridge01/manipulation_mask.png"
+    assert res.heatmap_path == "mbridge01/manipulation_heatmap.png"
+

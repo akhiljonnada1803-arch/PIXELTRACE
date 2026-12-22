@@ -125,6 +125,8 @@ def e2e_env(tmp_path: Path):
     image_service = ImageService(settings=s, file_store=file_store)
     ai_detector = AIDetector(s.MODELS_DIR / "ai_detector", s.OUTPUTS_DIR, device="cpu")
     manip_detector = ManipulationDetector(s.MODELS_DIR / "manipulation_detector", s.OUTPUTS_DIR, device="cpu")
+    manip_detector._member2_adapter = None
+    manip_detector._member2_checked = True
     model_service = ModelService(ai_detector=ai_detector, manipulation_detector=manip_detector)
     forensic_service = ForensicService(settings=s)
     report_service = ReportService(settings=s)

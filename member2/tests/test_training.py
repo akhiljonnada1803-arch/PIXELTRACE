@@ -66,6 +66,52 @@ def test_dataset_loading_and_synchronized_alignment(tmp_path: Path) -> None:
     assert unique_vals.issubset({-1, 0, 1})
 
 
+def test_validation_preserves_aspect_and_pads_without_256_resize(tmp_path: Path) -> None:
+    from member2.src.dataset import DatasetRecord
+
+    img_path = tmp_path / "rect.png"
+    mask_path = tmp_path / "rect_mask.png"
+    Image.new("RGB", (165, 100), color=(100, 140, 180)).save(img_path)
+    Image.new("L", (165, 100), color=255).save(mask_path)
+
+    rec = DatasetRecord(
+        sample_id="rect_01",
+        image_path=str(img_path),
+        mask_path=str(mask_path),
+        label=1,
+        label_name="manipulated",
+        dataset_name="synthetic_aspect_test",
+    )
+    ds = TruForManipulationDataset([rec], patch_size=256, augment=False, val_max_side=1024, ignore_label=-1)
+    item = ds[0]
+    # 165x100 -> padded to next multiple of 16: 176x112 (NOT resized to 256x256)
+    assert item["image"].shape == (3, 112, 176)
+    assert item["mask"].shape == (112, 176)
+    # Interior (0:100, 0:165) is 1; padded border is -1 (ignore_label)
+    assert int(item["mask"][50, 80]) == 1
+    assert int(item["mask"][105, 170]) == -1
+
+
+def test_missing_or_corrupt_mask_raises_validation_error(tmp_path: Path) -> None:
+    from member2.src.dataset import DatasetRecord
+    from member2.src.preprocessing import ImageValidationError
+
+    img_path = tmp_path / "img.png"
+    Image.new("RGB", (64, 64), color=(10, 20, 30)).save(img_path)
+
+    bad_rec = DatasetRecord(
+        sample_id="bad_mask_01",
+        image_path=str(img_path),
+        mask_path=str(tmp_path / "does_not_exist.png"),
+        label=1,
+        label_name="manipulated",
+        dataset_name="synthetic_test",
+    )
+    ds = TruForManipulationDataset([bad_rec], augment=False)
+    with pytest.raises(ImageValidationError):
+        _ = ds[0]
+
+
 def test_source_group_leakage_prevention(tmp_path: Path) -> None:
     ds_dir = generate_synthetic_smoke_dataset(tmp_path / "grp", count_per_class=4, seed=5)
     recs = discover_dataset(ds_dir, dataset_name="smoke_group_test")

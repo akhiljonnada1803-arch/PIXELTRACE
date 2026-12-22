@@ -77,6 +77,7 @@ class ModelPredictionRecord(Base):
     localization_available: Mapped[bool] = mapped_column(Boolean, default=False)
     mask_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     heatmap_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    modification_regions_json: Mapped[str] = mapped_column(Text, default="[]")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     investigation: Mapped["InvestigationRecord"] = relationship(back_populates="model_predictions")
@@ -144,6 +145,13 @@ def create_db_engine(db_path: Path) -> Engine:
         cursor.close()
 
     Base.metadata.create_all(engine)
+    # Safe lightweight migration for existing SQLite files lacking modification_regions_json.
+    with engine.begin() as conn:
+        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(model_predictions)").fetchall()]
+        if "modification_regions_json" not in cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE model_predictions ADD COLUMN modification_regions_json TEXT DEFAULT '[]'"
+            )
     return engine
 
 

@@ -1,0 +1,104 @@
+"""PIXELTRACE AI-Generated Image Detector — UnivFD-style Frozen SigLIP2 Linear Probe.
+
+Uses the local frozen `SigLIP2` vision encoder (`models/ai_detector/siglip2/`) paired
+with an L2-regularized Logistic Regression head (`models/ai_detector/siglip2_probe/probe_head.npz`)
+trained on deduplicated clean + compressed/transformed real photographs (`FFHQ`, `CelebA-HQ`,
+`COCO`, `ImageNet`, `LAION-5B`, `Church`, `AFHQ`) vs modern AI generators (`SDXL`, `DALL-E 3`,
+`Midjourney v5`, `GigaGAN`) from `techjam-aigc/wildfake-eval-subset`.
+
+Held-out test set (n=302): Accuracy 83.44%, F1 0.8344, ROC-AUC 0.9127
+(vs. Organika pretrained on identical test split: Accuracy 59.27%, F1 0.3941, ROC-AUC 0.6421).
+"""
+
+from pathlib import Path
+import threading
+import numpy as np
+from PIL import Image
+import torch
+import torch.nn.functional as F
+from transformers import AutoImageProcessor, AutoModelForImageClassification
+
+_MODEL_LOCK = threading.Lock()
+_MODEL_CACHE: dict[tuple[str, str], tuple[AutoImageProcessor, AutoModelForImageClassification]] = {}
+_PROBE_CACHE: dict[str, tuple[np.ndarray, float]] = {}
+
+
+def _get_model(weights_dir: Path, device: str):
+    key = (str(weights_dir.resolve()), device)
+    if key in _MODEL_CACHE:
+        return _MODEL_CACHE[key]
+    with _MODEL_LOCK:
+        if key in _MODEL_CACHE:
+            return _MODEL_CACHE[key]
+        processor = AutoImageProcessor.from_pretrained(str(weights_dir), local_files_only=True)
+        model = AutoModelForImageClassification.from_pretrained(str(weights_dir), local_files_only=True)
+        model.to(device)
+        model.eval()
+        _MODEL_CACHE[key] = (processor, model)
+        return processor, model
+
+
+def _get_probe(probe_path: Path) -> tuple[np.ndarray, float]:
+    key = str(probe_path.resolve())
+    if key in _PROBE_CACHE:
+        return _PROBE_CACHE[key]
+    with _MODEL_LOCK:
+        if key in _PROBE_CACHE:
+            return _PROBE_CACHE[key]
+        data = np.load(probe_path)
+        wb = (data["weight"].astype(np.float32), float(data["bias"][0]))
+        _PROBE_CACHE[key] = wb
+        return wb
+
+
+def predict(image_path: Path, weights_path: Path, analysis_id: str, device: str = "cpu") -> dict:
+    base_dir = weights_path.parent
+    siglip2_dir = base_dir / "siglip2"
+    probe_path = base_dir / "siglip2_probe" / "probe_head.npz"
+
+    with Image.open(image_path) as img:
+        rgb = img.convert("RGB")
+        rgb.load()
+
+    if probe_path.is_file() and (siglip2_dir / "model.safetensors").is_file():
+        processor, model = _get_model(siglip2_dir, device)
+        w, b = _get_probe(probe_path)
+
+        inp = processor(images=rgb, return_tensors="pt")["pixel_values"].to(device)
+        with torch.inference_mode():
+            emb = F.normalize(model.vision_model(pixel_values=inp).pooler_output.float(), dim=-1).cpu().numpy()[0]
+
+        prob_ai = float(1.0 / (1.0 + np.exp(-(emb @ w + b))))
+        if prob_ai >= 0.5:
+            pred = "ai_generated"
+            conf = round(prob_ai, 6)
+        else:
+            pred = "real"
+            conf = round(1.0 - prob_ai, 6)
+        model_name = "siglip2-univfd-probe"
+        model_version = "wildfake-v1"
+    else:
+        processor, model = _get_model(base_dir, device)
+        inputs = processor(images=rgb, return_tensors="pt")
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with torch.inference_mode():
+            probs = torch.softmax(model(**inputs).logits, dim=-1)[0]
+        pred_idx = int(torch.argmax(probs).item())
+        conf = round(float(probs[pred_idx].item()), 6)
+        raw_lbl = str(model.config.id2label.get(pred_idx, str(pred_idx))).strip().lower()
+        pred = "ai_generated" if raw_lbl in {"artificial", "ai", "fake"} else "real"
+        model_name = "swin-sdxl-ai-detector"
+        model_version = "organika-v1"
+
+    return {
+        "model_name": model_name,
+        "model_version": model_version,
+        "task": "ai_generation",
+        "status": "success",
+        "prediction": pred,
+        "confidence": conf,
+        "localization_available": False,
+        "mask_path": None,
+        "heatmap_path": None,
+        "error": None,
+    }

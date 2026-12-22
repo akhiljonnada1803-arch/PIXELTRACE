@@ -118,9 +118,10 @@ class ReportService:
         # Visualizations
         visual_items: list[tuple[str, Path]] = []
         for label, key in (
+            ("Highlighted Suspicious Regions", "manipulation_highlight"),
+            ("Manipulation Localization Heatmap", "manipulation_heatmap"),
             ("Error Level Analysis (ELA) Map", "ela"),
             ("Noise Residual Map", "noise"),
-            ("Manipulation Localization Heatmap", "manipulation_heatmap"),
         ):
             rel = analysis.artifacts.get(key)
             if rel:

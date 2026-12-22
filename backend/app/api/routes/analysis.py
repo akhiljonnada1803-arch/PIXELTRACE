@@ -61,6 +61,11 @@ def _execute_pipeline(
             artifacts["manipulation_heatmap"] = manipulation_result.heatmap_path
         if manipulation_result.localization_available and manipulation_result.mask_path:
             artifacts["manipulation_mask"] = manipulation_result.mask_path
+        if manipulation_result.localization_available and manipulation_result.overlay_path:
+            artifacts["manipulation_overlay"] = manipulation_result.overlay_path
+        highlight_rel = f"{analysis_id}/manipulation_highlight.png"
+        if manipulation_result.localization_available and (forensic_service.settings.OUTPUTS_DIR / highlight_rel).is_file():
+            artifacts["manipulation_highlight"] = highlight_rel
 
         result = AnalysisResponse(
             analysis_id=analysis_id,

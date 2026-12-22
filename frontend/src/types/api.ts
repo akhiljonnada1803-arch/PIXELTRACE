@@ -10,6 +10,16 @@ export type SeverityLevel = "info" | "low" | "medium" | "high";
 
 export type UncertaintyLevel = "low" | "moderate" | "high";
 
+export interface ModificationRegion {
+  x_min: number;
+  y_min: number;
+  x_max: number;
+  y_max: number;
+  area_pixels: number;
+  area_ratio: number;
+  mean_score: number;
+}
+
 export interface ModelOutput {
   model_name: string;
   model_version: string;
@@ -19,8 +29,10 @@ export interface ModelOutput {
   confidence: number | null;
   processing_time_ms: number;
   localization_available: boolean;
+  modification_regions?: ModificationRegion[];
   mask_path: string | null;
   heatmap_path: string | null;
+  overlay_path?: string | null;
   error: string | null;
 }
 

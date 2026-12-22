@@ -30,6 +30,7 @@ class LocalizationArtifacts:
     manipulated_area_ratio: float
     mean_anomaly_score: float
     max_anomaly_score: float
+    regions: list[dict[str, float | int]]
 
 
 def sanitize_identifier(raw_id: str) -> str:
@@ -63,6 +64,39 @@ def create_binary_mask(prob_map: np.ndarray, threshold: float = 0.5) -> np.ndarr
     """Convert a float probability map [0, 1] into a uint8 binary mask {0, 255}."""
     arr = np.clip(np.asarray(prob_map, dtype=np.float32), 0.0, 1.0)
     return (arr >= threshold).astype(np.uint8) * 255
+
+
+def extract_modification_regions(
+    prob_map: np.ndarray, mask: np.ndarray, min_area: int = 16
+) -> list[dict[str, float | int]]:
+    """Describe connected predicted regions as image-relative pixel boxes.
+
+    Boxes use half-open ``[x_min, y_min, x_max, y_max]`` coordinates, matching
+    common image crop conventions. Region scores summarize the soft model map.
+    """
+    from scipy import ndimage
+
+    probabilities = np.asarray(prob_map, dtype=np.float32)
+    binary = np.asarray(mask) > 0
+    labels, count = ndimage.label(binary, structure=np.ones((3, 3), dtype=np.uint8))
+    regions: list[dict[str, float | int]] = []
+    for label_id, slices in enumerate(ndimage.find_objects(labels), start=1):
+        if slices is None:
+            continue
+        component = labels[slices] == label_id
+        area = int(component.sum())
+        if area < min_area:
+            continue
+        ys, xs = slices
+        regions.append({
+            "x_min": int(xs.start), "y_min": int(ys.start),
+            "x_max": int(xs.stop), "y_max": int(ys.stop),
+            "area_pixels": area,
+            "area_ratio": round(area / float(binary.size), 6),
+            "mean_score": round(float(probabilities[slices][component].mean()), 6),
+        })
+    regions.sort(key=lambda region: int(region["area_pixels"]), reverse=True)
+    return regions
 
 
 def create_heatmap(prob_map: np.ndarray) -> np.ndarray:
@@ -104,6 +138,7 @@ def save_localization_outputs(
     confidence_map: Optional[np.ndarray] = None,
     threshold: float = 0.5,
     overlay_alpha: float = 0.45,
+    min_region_area: int = 16,
 ) -> LocalizationArtifacts:
     """Align and save binary mask, heatmap, overlay, and optional confidence map as PNGs.
 
@@ -116,6 +151,7 @@ def save_localization_outputs(
 
     aligned_prob = align_map_to_size(prob_map, target_width=w, target_height=h, clamp=True)
     mask_u8 = create_binary_mask(aligned_prob, threshold=threshold)
+    regions = extract_modification_regions(aligned_prob, mask_u8, min_area=min_region_area)
     heatmap_rgb = create_heatmap(aligned_prob)
     overlay_rgb = create_overlay(
         original_rgb=original_rgb,
@@ -154,4 +190,5 @@ def save_localization_outputs(
         manipulated_area_ratio=round(manipulated_area, 6),
         mean_anomaly_score=round(mean_score, 6),
         max_anomaly_score=round(max_score, 6),
+        regions=regions,
     )

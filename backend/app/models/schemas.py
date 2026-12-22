@@ -42,8 +42,10 @@ class ModelOutput(BaseModel):
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
     processing_time_ms: int = Field(default=0, ge=0)
     localization_available: bool = False
+    modification_regions: list[dict[str, Any]] = Field(default_factory=list)
     mask_path: Optional[str] = None
     heatmap_path: Optional[str] = None
+    overlay_path: Optional[str] = None
     error: Optional[str] = None
 
     @field_validator("confidence")

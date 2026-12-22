@@ -1,0 +1,26 @@
+{
+  "dataset": "techjam-aigc/wildfake-eval-subset",
+  "shards": [
+    "cross_generator/validation-00000-of-00001.parquet",
+    "diverse_transformed/validation-00000-of-00001.parquet"
+  ],
+  "backbone": "models/ai_detector/siglip2 (frozen vision_model)",
+  "best_l2_lambda": 0.05,
+  "splits": {
+    "train": 1400,
+    "val": 298,
+    "test": 302
+  },
+  "held_out_test_metrics": {
+    "accuracy": 0.8344,
+    "precision": 0.84,
+    "recall": 0.8289,
+    "specificity": 0.84,
+    "f1": 0.8344,
+    "roc_auc": 0.9127,
+    "tp": 126,
+    "tn": 126,
+    "fp": 24,
+    "fn": 26
+  }
+}

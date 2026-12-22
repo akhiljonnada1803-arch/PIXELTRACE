@@ -411,6 +411,7 @@ def detect_manipulation(
     heatmap_path_str: Optional[str] = None
     overlay_path_str: Optional[str] = None
     conf_path_str: Optional[str] = None
+    regions = []
 
     prob_map = raw.get("prob_map")
     if save_visualizations and prob_map is not None:
@@ -427,6 +428,7 @@ def detect_manipulation(
                 threshold=mask_threshold,
             )
             loc_available = True
+            regions = artifacts.regions
             mask_path_str = artifacts.mask_path.as_posix()
             heatmap_path_str = artifacts.heatmap_path.as_posix()
             overlay_path_str = artifacts.overlay_path.as_posix()
@@ -445,6 +447,7 @@ def detect_manipulation(
         "prediction": prediction,
         "confidence": round(score, 6),
         "localization_available": loc_available,
+        "modification_regions": regions,
         "mask_path": mask_path_str,
         "heatmap_path": heatmap_path_str,
         "overlay_path": overlay_path_str,
@@ -459,6 +462,7 @@ def detect_manipulation(
             "was_resized_for_inference": raw["was_resized"],
             "decision_threshold": threshold,
             "mask_threshold": mask_threshold,
+            "region_coordinate_format": "half_open_xyxy_pixels",
         },
     }
 
@@ -500,6 +504,7 @@ class ManipulationDetectorAdapter:
             "confidence": res["confidence"],
             "processing_time_ms": res["processing_time_ms"],
             "localization_available": res["localization_available"],
+            "modification_regions": res.get("modification_regions", []),
             "mask_path": res["mask_path"],
             "heatmap_path": res["heatmap_path"],
             "error": res["error"],

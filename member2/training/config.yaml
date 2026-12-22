@@ -20,7 +20,8 @@ paths:
   results_dir: member2/results
 
 data:
-  patch_size: 256         # Patch / crop size (H=W=256 fits comfortably in 4 GB VRAM)
+  patch_size: 384         # Larger crop preserves Noiseprint++ context while fitting 4 GB VRAM
+  val_max_side: 1024      # Preserve native aspect/resolution on validation up to 1024px
   batch_size: 1           # Micro-batch size per forward pass
   num_workers: 0          # Windows-safe default; increase on Linux
   pin_memory: true
@@ -45,7 +46,7 @@ model:
     - dncnn
     - backbone
   # Optionally unfreeze backbone starting at this epoch (null = keep frozen)
-  unfreeze_backbone_at_epoch: null
+  unfreeze_backbone_at_epoch: 3
   unfreeze_lr_factor: 0.1
   freeze_batchnorm_on_small_batch: true
 
@@ -67,6 +68,6 @@ training:
   mixed_precision: true     # AMP FP16 on CUDA (automatically disabled on CPU)
   scheduler: cosine         # "cosine" | "step" | "none"
   early_stopping_patience: 4
-  monitor_metric: val_loss  # "val_loss" (lower is better) | "val_f1" | "val_iou"
+  monitor_metric: val_f1    # Track detection F1 instead of raw loss to prevent majority-class collapse
   max_val_samples: null     # Optional cap for quick validation pilots
   save_every_epoch: true

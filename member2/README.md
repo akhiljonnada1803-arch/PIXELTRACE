@@ -9,6 +9,7 @@ This module analyzes digital images to detect splicing, copy-move, removal, and 
 - An image-level manipulation classification (`"authentic"` or `"manipulated"`)
 - A continuous manipulation score in `[0.0, 1.0]`
 - A pixel-level binary manipulation mask (`manipulation_mask.png`) aligned to the original `(W, H)`
+- Structured connected modification regions with pixel bounding boxes and anomaly scores
 - A colorized anomaly heatmap (`manipulation_heatmap.png`) aligned to the original `(W, H)`
 - A forensic heatmap overlay on the unmodified original image (`manipulation_overlay.png`)
 - TruFor's pixel-level reliability/confidence map (`manipulation_confidence.png`)
@@ -176,6 +177,10 @@ Example response shape (values illustrative):
   "prediction": "manipulated",
   "confidence": 0.881234,
   "localization_available": true,
+  "modification_regions": [
+    {"x_min": 120, "y_min": 80, "x_max": 340, "y_max": 260, "area_pixels": 28000,
+     "area_ratio": 0.0356, "mean_score": 0.87}
+  ],
   "mask_path": "member2/outputs/sample_001/manipulation_mask.png",
   "heatmap_path": "member2/outputs/sample_001/manipulation_heatmap.png",
   "overlay_path": "member2/outputs/sample_001/manipulation_overlay.png",
@@ -193,6 +198,10 @@ Example response shape (values illustrative):
   }
 }
 ```
+
+Region boxes use half-open pixel coordinates (`x_min`, `y_min`, `x_max`, `y_max`) in the
+original image dimensions. They are derived from connected components of the thresholded
+pixel anomaly map; the mask and heatmap remain available for precise pixel-level inspection.
 
 ## Evaluation
 
