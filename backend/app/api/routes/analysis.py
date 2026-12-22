@@ -1,4 +1,7 @@
 from datetime import datetime, timezone
+import logging
+from pathlib import Path
+from typing import Optional
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, UploadFile
 from fastapi.responses import FileResponse
@@ -13,10 +16,10 @@ from app.api.dependencies import (
     get_metadata_service,
     get_noise_service,
 )
-from app.core.config import settings
 from app.core.exceptions import AnalysisNotFoundError, ResourceUnavailableError
 from app.schemas.analysis import AnalysisResponse
 from app.schemas.common import AnalysisStatus
+from app.schemas.models import ModelOutput
 from app.services.ai_detector import AIDetectorService
 from app.services.ela_service import ELAService
 from app.services.evidence_service import EvidenceService
@@ -27,7 +30,43 @@ from app.services.metadata_service import MetadataService
 from app.services.noise_service import NoiseService
 from app.storage.analysis_store import AnalysisStore
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["analysis"])
+
+
+def _safe_predict(detector, working_path: Path, analysis_id: str, task: str) -> ModelOutput:
+    """Invoke a detector without allowing one model failure to crash the whole analysis."""
+    try:
+        return detector.predict(working_path, analysis_id)
+    except Exception as exc:
+        logger.exception("Unexpected error in %s detector for analysis_id=%s", task, analysis_id)
+        return ModelOutput(
+            model_name=getattr(detector, "model_name", task),
+            model_version=getattr(detector, "model_version", "unknown"),
+            task=task,
+            status="failed",
+            error=f"unexpected_detector_error: {exc}",
+        )
+
+
+def _serve_localization_artifact(
+    analysis_id: str,
+    rel_path: Optional[str],
+    localization_available: bool,
+    outputs_dir: Path,
+    artifact_label: str,
+) -> FileResponse:
+    if not localization_available or not rel_path:
+        raise ResourceUnavailableError(
+            f"{artifact_label} is not available for this analysis.", status_code=404
+        )
+    base = outputs_dir.resolve()
+    full_path = (base / rel_path).resolve()
+    if base not in full_path.parents or not full_path.is_file():
+        raise ResourceUnavailableError(
+            f"{artifact_label} file could not be located.", status_code=404
+        )
+    return FileResponse(full_path, media_type="image/png")
 
 
 @router.post("/analyze", response_model=AnalysisResponse)
@@ -48,8 +87,10 @@ async def analyze_image(
     prepared = image_service.ingest(analysis_id=analysis_id, filename=file.filename, data=raw_bytes)
 
     working_path = prepared.paths.working_path
-    ai_result = ai_detector.predict(working_path, analysis_id)
-    manipulation_result = manipulation_detector.predict(working_path, analysis_id)
+    ai_result = _safe_predict(ai_detector, working_path, analysis_id, task="ai_generation")
+    manipulation_result = _safe_predict(
+        manipulation_detector, working_path, analysis_id, task="manipulation"
+    )
     metadata = metadata_service.extract(working_path)
     forensics = {
         "ela": ela_service.analyze(working_path, analysis_id),
@@ -93,15 +134,51 @@ def get_analysis_result(
 def get_analysis_heatmap(
     analysis_id: str,
     analysis_store: AnalysisStore = Depends(get_analysis_store),
+    manipulation_detector: ManipulationDetectorService = Depends(get_manipulation_detector),
 ) -> FileResponse:
     result = analysis_store.get(analysis_id)
     if not result:
         raise AnalysisNotFoundError(analysis_id)
-    heatmap_rel = result.manipulation_detection.heatmap_path
-    if not result.manipulation_detection.localization_available or not heatmap_rel:
-        raise ResourceUnavailableError("Heatmap is not available for this analysis.", status_code=404)
+    return _serve_localization_artifact(
+        analysis_id=analysis_id,
+        rel_path=result.manipulation_detection.heatmap_path,
+        localization_available=result.manipulation_detection.localization_available,
+        outputs_dir=manipulation_detector.outputs_dir,
+        artifact_label="Heatmap",
+    )
 
-    heatmap_path = (settings.OUTPUTS_DIR / heatmap_rel).resolve()
-    if settings.OUTPUTS_DIR.resolve() not in heatmap_path.parents or not heatmap_path.is_file():
-        raise ResourceUnavailableError("Heatmap file could not be located.", status_code=404)
-    return FileResponse(heatmap_path)
+
+@router.get("/results/{analysis_id}/mask")
+def get_analysis_mask(
+    analysis_id: str,
+    analysis_store: AnalysisStore = Depends(get_analysis_store),
+    manipulation_detector: ManipulationDetectorService = Depends(get_manipulation_detector),
+) -> FileResponse:
+    result = analysis_store.get(analysis_id)
+    if not result:
+        raise AnalysisNotFoundError(analysis_id)
+    return _serve_localization_artifact(
+        analysis_id=analysis_id,
+        rel_path=result.manipulation_detection.mask_path,
+        localization_available=result.manipulation_detection.localization_available,
+        outputs_dir=manipulation_detector.outputs_dir,
+        artifact_label="Mask",
+    )
+
+
+@router.get("/results/{analysis_id}/overlay")
+def get_analysis_overlay(
+    analysis_id: str,
+    analysis_store: AnalysisStore = Depends(get_analysis_store),
+    manipulation_detector: ManipulationDetectorService = Depends(get_manipulation_detector),
+) -> FileResponse:
+    result = analysis_store.get(analysis_id)
+    if not result:
+        raise AnalysisNotFoundError(analysis_id)
+    return _serve_localization_artifact(
+        analysis_id=analysis_id,
+        rel_path=result.manipulation_detection.overlay_path,
+        localization_available=result.manipulation_detection.localization_available,
+        outputs_dir=manipulation_detector.outputs_dir,
+        artifact_label="Overlay",
+    )

@@ -21,6 +21,17 @@ class FusionService:
 
         if ai_result.status != "success" and manipulation_result.status != "success":
             assessment = AssessmentCategory.inconclusive
+        elif manipulation_result.status == "success":
+            if manipulation_result.prediction == "manipulated":
+                reasons.append(
+                    f"Manipulation detector flagged image (score={manipulation_result.confidence})."
+                )
+            elif manipulation_result.prediction == "authentic":
+                reasons.append(
+                    f"Manipulation detector found no tampering (score={manipulation_result.confidence})."
+                )
+            assessment = AssessmentCategory.inconclusive
+            reasons.append("Full multi-model fusion calibration pending Phase 3.")
         else:
             assessment = AssessmentCategory.inconclusive
             reasons.append("Full fusion calibration pending Phase 3.")

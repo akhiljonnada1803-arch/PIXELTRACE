@@ -32,6 +32,24 @@ models/manipulation_detector/*.pth
 models/manipulation_detector/*.onnx
 models/manipulation_detector/*.safetensors
 
+# Member 2 (TruFor) weights, cloned upstream repo, datasets & generated artifacts
+member2/.venv/
+member2/datasets/*
+!member2/datasets/.gitkeep
+member2/outputs/*
+!member2/outputs/.gitkeep
+member2/results/*
+!member2/results/.gitkeep
+member2/model/TruFor_repo/
+member2/model/TruFor_weights.zip
+member2/model/weights/
+member2/model/*.pt
+member2/model/*.pth
+member2/model/*.pth.tar
+member2/model/*.onnx
+member2/model/*.safetensors
+member2/model/*.zip
+
 # Frontend
 frontend/node_modules/
 frontend/dist/

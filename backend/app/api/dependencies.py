@@ -35,7 +35,7 @@ def get_ai_detector() -> AIDetectorService:
 
 @lru_cache
 def get_manipulation_detector() -> ManipulationDetectorService:
-    return ManipulationDetectorService()
+    return ManipulationDetectorService(outputs_dir=settings.OUTPUTS_DIR)
 
 
 @lru_cache

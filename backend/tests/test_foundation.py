@@ -8,8 +8,17 @@ from app.api import dependencies
 from app.core.config import Settings
 from app.main import create_app
 from app.services.image_service import ImageService
+from app.services.manipulation_detector import ManipulationDetectorService
 from app.storage.analysis_store import AnalysisStore
 from app.storage.file_store import FileStore
+
+
+class _UnavailableAdapter:
+    model_name = "manipulation-detector"
+    model_version = "0.1.0-stub"
+
+    def is_available(self) -> bool:
+        return False
 
 
 def _make_image_bytes(fmt: str) -> bytes:
@@ -24,11 +33,16 @@ def client(tmp_path: Path):
     file_store = FileStore(test_settings.DATA_DIR)
     analysis_store = AnalysisStore(test_settings.db_path)
     image_service = ImageService(settings=test_settings, file_store=file_store)
+    stub_manipulation = ManipulationDetectorService(
+        outputs_dir=test_settings.OUTPUTS_DIR,
+        adapter=_UnavailableAdapter(),
+    )
 
     app = create_app()
     app.dependency_overrides[dependencies.get_file_store] = lambda: file_store
     app.dependency_overrides[dependencies.get_analysis_store] = lambda: analysis_store
     app.dependency_overrides[dependencies.get_image_service] = lambda: image_service
+    app.dependency_overrides[dependencies.get_manipulation_detector] = lambda: stub_manipulation
     return TestClient(app)
 
 

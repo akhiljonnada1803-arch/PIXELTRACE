@@ -15,4 +15,5 @@ class ModelOutput(BaseModel):
     localization_available: bool = False
     mask_path: Optional[str] = None
     heatmap_path: Optional[str] = None
+    overlay_path: Optional[str] = None
     error: Optional[str] = None
