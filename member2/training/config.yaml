@@ -1,0 +1,72 @@
+# VERITAS Member 2 — TruFor Fine-Tuning Configuration
+# Designed for NVIDIA GeForce RTX 3050 Laptop GPU (4 GB VRAM) with automatic CPU fallback.
+
+seed: 42
+device: auto  # "auto" | "cuda:0" | "cpu"
+
+paths:
+  # Official pretrained TruFor checkpoint (READ-ONLY — never overwritten)
+  pretrained_weights: member2/model/weights/trufor.pth.tar
+  trufor_src_dir: member2/model/TruFor_repo/test_docker/src
+
+  # Dataset manifests produced by: python -m member2.training.prepare_dataset
+  train_manifest: member2/datasets/manifests/train_manifest.json
+  val_manifest: member2/datasets/manifests/val_manifest.json
+  test_manifest: member2/datasets/manifests/test_manifest.json
+
+  # Outputs (never overwrites member2/model/weights/trufor.pth.tar)
+  checkpoint_dir: member2/model/checkpoints
+  log_dir: member2/training/logs
+  results_dir: member2/results
+
+data:
+  patch_size: 256         # Patch / crop size (H=W=256 fits comfortably in 4 GB VRAM)
+  batch_size: 1           # Micro-batch size per forward pass
+  num_workers: 0          # Windows-safe default; increase on Linux
+  pin_memory: true
+  ignore_label: -1
+  augment:
+    horizontal_flip_prob: 0.5
+    vertical_flip_prob: 0.2
+    rotate90_prob: 0.5
+    jpeg_compression_prob: 0.3
+    jpeg_quality_min: 70
+    jpeg_quality_max: 98
+
+model:
+  # Official TruFor module names:
+  #   dncnn             -> Noiseprint++ extractor (keep frozen)
+  #   backbone          -> Dual SegFormer MiT-B2 CMX encoder
+  #   decode_head       -> Localization MLP decoder head
+  #   decode_head_conf  -> Confidence / reliability MLP decoder head
+  #   detection         -> Global confpool detection head
+  # Initial safe stage for 4 GB VRAM: freeze dncnn + backbone, fine-tune heads only.
+  freeze_modules:
+    - dncnn
+    - backbone
+  # Optionally unfreeze backbone starting at this epoch (null = keep frozen)
+  unfreeze_backbone_at_epoch: null
+  unfreeze_lr_factor: 0.1
+  freeze_batchnorm_on_small_batch: true
+
+loss:
+  # Matches official TruFor_train_test/lib/core/criterion*.py objectives
+  loc_weight: 1.0           # DiceEntropyLoss (0.3 * CE + 0.7 * BinaryDice)
+  conf_weight: 1.0          # Reliability MSE against True Class Probability (TCP)
+  det_weight: 0.5           # Class-weighted BCEWithLogitsLoss for image-level detection
+  class_weights: [0.5, 2.5] # Official TruFor class weighting for [authentic, manipulated]
+
+training:
+  epochs: 10
+  optimizer: adamw          # "adamw" | "sgd"
+  learning_rate: 1.0e-4
+  weight_decay: 1.0e-4
+  momentum: 0.9             # Used only if optimizer == "sgd"
+  grad_accumulation_steps: 4  # Effective batch size = batch_size * grad_accumulation_steps
+  max_grad_norm: 1.0
+  mixed_precision: true     # AMP FP16 on CUDA (automatically disabled on CPU)
+  scheduler: cosine         # "cosine" | "step" | "none"
+  early_stopping_patience: 4
+  monitor_metric: val_loss  # "val_loss" (lower is better) | "val_f1" | "val_iou"
+  max_val_samples: null     # Optional cap for quick validation pilots
+  save_every_epoch: true

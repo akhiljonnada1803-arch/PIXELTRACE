@@ -43,6 +43,9 @@ member2/results/*
 member2/model/TruFor_repo/
 member2/model/TruFor_weights.zip
 member2/model/weights/
+member2/model/checkpoints/*.pth
+member2/model/checkpoints/*.pth.tar
+member2/training/smoke_run/
 member2/model/*.pt
 member2/model/*.pth
 member2/model/*.pth.tar
