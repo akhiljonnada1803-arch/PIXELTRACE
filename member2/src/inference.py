@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -47,6 +48,10 @@ DEFAULT_WEIGHTS_CANDIDATES = (
     MEMBER2_ROOT / "model" / "TruFor_weights" / "weights" / "trufor.pth.tar",
     REPO_ROOT / "models" / "manipulation_detector" / "trufor.pth.tar",
 )
+DEFAULT_FINETUNED_CANDIDATES = (
+    MEMBER2_ROOT / "model" / "checkpoints" / "best_model.pth",
+    REPO_ROOT / "models" / "manipulation_detector" / "best_model.pth",
+)
 DEFAULT_OUTPUTS_DIR = MEMBER2_ROOT / "outputs"
 
 MODEL_NAME = "veritas_manipulation_detector"
@@ -54,11 +59,30 @@ MODEL_VERSION = "trufor-1.0.0"
 TASK_NAME = "manipulation"
 
 
-def _resolve_weights_path(explicit_path: Optional[Union[str, Path]] = None) -> Optional[Path]:
-    """Return the first existing TruFor checkpoint path, or None if unavailable."""
+def _resolve_weights_path(
+    explicit_path: Optional[Union[str, Path]] = None,
+    model_mode: Optional[str] = None,
+) -> Optional[Path]:
+    """Return the first existing TruFor checkpoint path for the requested mode.
+
+    Supports selecting `"pretrained"` (default) or `"finetuned"` via `model_mode` or
+    `VERITAS_TRUFOR_MODE`. Always falls back to the original pretrained checkpoint
+    if the fine-tuned checkpoint is absent.
+    """
     if explicit_path is not None:
         p = Path(explicit_path)
         return p if p.is_file() else None
+
+    mode = (model_mode or os.getenv("VERITAS_TRUFOR_MODE", "pretrained")).strip().lower()
+    if mode == "finetuned":
+        for candidate in DEFAULT_FINETUNED_CANDIDATES:
+            if candidate.is_file():
+                return candidate
+        logger.warning(
+            "VERITAS_TRUFOR_MODE=finetuned requested but no fine-tuned checkpoint found; "
+            "falling back to original pretrained TruFor weights."
+        )
+
     for candidate in DEFAULT_WEIGHTS_CANDIDATES:
         if candidate.is_file():
             return candidate
