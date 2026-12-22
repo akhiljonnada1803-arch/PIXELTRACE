@@ -7,14 +7,24 @@ REPO_ROOT = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "VERITAS"
-    APP_VERSION: str = "0.1.0"
+    APP_NAME: str = "PIXELTRACE"
+    APP_VERSION: str = "1.0.0"
     API_PREFIX: str = "/api"
-    MAX_UPLOAD_SIZE_MB: int = 10
+    MAX_UPLOAD_SIZE_MB: int = 15
+    MAX_IMAGE_PIXELS: int = 25_000_000
+    RETENTION_DAYS: int = 30  # 0 disables automatic expiration
+    MODEL_DEVICE: str = "auto"  # "auto", "cpu", or "cuda"
     ALLOWED_IMAGE_FORMATS: set[str] = {"JPEG", "PNG"}
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+    ]
     DATA_DIR: Path = REPO_ROOT / "data"
     OUTPUTS_DIR: Path = REPO_ROOT / "outputs"
     REPORTS_DIR: Path = REPO_ROOT / "reports"
+    MODELS_DIR: Path = REPO_ROOT / "models"
     LOG_LEVEL: str = "INFO"
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
@@ -25,7 +35,11 @@ class Settings(BaseSettings):
 
     @property
     def db_path(self) -> Path:
-        return self.DATA_DIR / "veritas.db"
+        return self.DATA_DIR / "pixeltrace.db"
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{self.db_path.as_posix()}"
 
 
 settings = Settings()

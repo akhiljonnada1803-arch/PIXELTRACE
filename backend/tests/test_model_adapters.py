@@ -1,0 +1,181 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from PIL import Image
+import pytest
+from pydantic import ValidationError
+
+from app.detectors.ai_detector import AIDetector
+from app.detectors.base import resolve_inference_device
+from app.detectors.manipulation_detector import ManipulationDetector
+from app.models.schemas import ModelOutput
+
+
+def _write_dummy_image(path: Path) -> Path:
+    Image.new("RGB", (16, 16), color=(100, 150, 200)).save(path, format="PNG")
+    return path
+
+
+def test_model_output_rejects_nan_inf_and_inconsistent_fields() -> None:
+    with pytest.raises(ValidationError):
+        ModelOutput(
+            model_name="m",
+            model_version="1.0",
+            task="ai_generation",
+            status="success",
+            prediction="real",
+            confidence=float("nan"),
+        )
+    with pytest.raises(ValidationError):
+        ModelOutput(
+            model_name="m",
+            model_version="1.0",
+            task="ai_generation",
+            status="success",
+            prediction="real",
+            confidence=float("inf"),
+        )
+    with pytest.raises(ValidationError):
+        ModelOutput(
+            model_name="m",
+            model_version="1.0",
+            task="ai_generation",
+            status="success",
+            prediction="real",
+            confidence=1.5,
+        )
+    with pytest.raises(ValidationError):
+        ModelOutput(
+            model_name="m",
+            model_version="1.0",
+            task="manipulation",
+            status="success",
+            prediction="manipulated",
+            localization_available=True,
+            mask_path=None,
+            heatmap_path=None,
+        )
+
+
+def test_device_resolution() -> None:
+    assert resolve_inference_device("cpu") == "cpu"
+    assert resolve_inference_device("auto") in ("cpu", "cuda")
+
+
+def test_ai_detector_mocked_predictor_and_single_load(tmp_path: Path) -> None:
+    weights_dir = tmp_path / "ai_detector"
+    outputs_dir = tmp_path / "outputs"
+    weights_dir.mkdir()
+    outputs_dir.mkdir()
+
+    # Missing weights -> unavailable
+    detector = AIDetector(weights_dir=weights_dir, outputs_dir=outputs_dir, device="cpu")
+    assert detector.is_available() is False
+    img_path = _write_dummy_image(tmp_path / "sample.png")
+    unavail = detector.predict(img_path, "a1")
+    assert unavail.status == "unavailable"
+    assert unavail.confidence is None
+
+    # Provide dummy weight + mocked predictor.py counting module loads
+    (weights_dir / "model.pt").write_bytes(b"weights")
+    (weights_dir / "predictor.py").write_text(
+        """
+LOAD_COUNT = 1
+def predict(image_path, weights_path, analysis_id, device="cpu"):
+    return {
+        "model_name": "mock-efficientnet-b0",
+        "model_version": "1.0.0",
+        "task": "ai_generation",
+        "status": "success",
+        "prediction": "ai_generated",
+        "confidence": 0.91,
+        "localization_available": False,
+    }
+""",
+        encoding="utf-8",
+    )
+
+    assert detector.is_available() is True
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda i: detector.predict(img_path, f"aid_{i}"), range(4)))
+
+    assert all(r.status == "success" and r.prediction == "ai_generated" and r.confidence == 0.91 for r in results)
+    assert detector._loaded_predictor.LOAD_COUNT == 1
+
+
+def test_manipulation_detector_localization_and_bad_score_rejection(tmp_path: Path) -> None:
+    weights_dir = tmp_path / "manipulation_detector"
+    outputs_dir = tmp_path / "outputs"
+    weights_dir.mkdir()
+    outputs_dir.mkdir()
+    (weights_dir / "model.pth").write_bytes(b"weights")
+    img_path = _write_dummy_image(tmp_path / "sample.png")
+
+    # 1. Valid predictor producing mask & heatmap under outputs_dir
+    (weights_dir / "predictor.py").write_text(
+        """
+from PIL import Image
+def predict(image_path, weights_path, analysis_id, outputs_dir, device="cpu"):
+    out_dir = outputs_dir / analysis_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    Image.new("L", (16, 16), 255).save(out_dir / "mask.png")
+    Image.new("RGB", (16, 16), (255, 0, 0)).save(out_dir / "heatmap.png")
+    return {
+        "model_name": "mock-manip",
+        "model_version": "1.0.0",
+        "task": "manipulation",
+        "status": "success",
+        "prediction": "manipulated",
+        "confidence": 0.87,
+        "localization_available": True,
+        "mask_path": f"{analysis_id}/mask.png",
+        "heatmap_path": f"{analysis_id}/heatmap.png",
+    }
+""",
+        encoding="utf-8",
+    )
+    detector = ManipulationDetector(weights_dir=weights_dir, outputs_dir=outputs_dir, device="cpu")
+    ok = detector.predict(img_path, "m12345678")
+    assert ok.status == "success"
+    assert ok.localization_available is True
+    assert ok.mask_path == "m12345678/mask.png"
+
+    # 2. Predictor returning NaN confidence -> adapter returns failed
+    detector._loaded_predictor = None
+    (weights_dir / "predictor.py").write_text(
+        """
+def predict(image_path, weights_path, analysis_id, outputs_dir, device="cpu"):
+    return {
+        "model_name": "mock-manip",
+        "model_version": "1.0.0",
+        "task": "manipulation",
+        "status": "success",
+        "prediction": "manipulated",
+        "confidence": float("nan"),
+    }
+""",
+        encoding="utf-8",
+    )
+    bad_nan = detector.predict(img_path, "m12345679")
+    assert bad_nan.status == "failed"
+    assert bad_nan.error is not None
+
+    # 3. Predictor returning path traversal in heatmap_path -> adapter returns failed
+    detector._loaded_predictor = None
+    (weights_dir / "predictor.py").write_text(
+        """
+def predict(image_path, weights_path, analysis_id, outputs_dir, device="cpu"):
+    return {
+        "model_name": "mock-manip",
+        "model_version": "1.0.0",
+        "task": "manipulation",
+        "status": "success",
+        "prediction": "manipulated",
+        "confidence": 0.8,
+        "localization_available": True,
+        "heatmap_path": "../../etc/passwd",
+    }
+""",
+        encoding="utf-8",
+    )
+    bad_path = detector.predict(img_path, "m12345680")
+    assert bad_path.status == "failed"

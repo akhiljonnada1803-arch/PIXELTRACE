@@ -1,16 +1,18 @@
 from functools import lru_cache
-from app.core.config import settings
-from app.services.ai_detector import AIDetectorService
-from app.services.ela_service import ELAService
-from app.services.evidence_service import EvidenceService
-from app.services.fusion_service import FusionService
+from app.core.config import Settings, settings
+from app.detectors.ai_detector import AIDetector
+from app.detectors.manipulation_detector import ManipulationDetector
+from app.services.evidence_fusion import EvidenceFusionEngine
+from app.services.forensic_service import ForensicService
 from app.services.image_service import ImageService
-from app.services.manipulation_detector import ManipulationDetectorService
-from app.services.metadata_service import MetadataService
-from app.services.noise_service import NoiseService
+from app.services.model_service import ModelService
 from app.services.report_service import ReportService
 from app.storage.analysis_store import AnalysisStore
 from app.storage.file_store import FileStore
+
+
+def get_settings() -> Settings:
+    return settings
 
 
 @lru_cache
@@ -29,40 +31,41 @@ def get_image_service() -> ImageService:
 
 
 @lru_cache
-def get_ai_detector() -> AIDetectorService:
-    return AIDetectorService()
+def get_ai_detector() -> AIDetector:
+    return AIDetector(
+        weights_dir=settings.MODELS_DIR / "ai_detector",
+        outputs_dir=settings.OUTPUTS_DIR,
+        device=settings.MODEL_DEVICE,
+    )
 
 
 @lru_cache
-def get_manipulation_detector() -> ManipulationDetectorService:
-    return ManipulationDetectorService()
+def get_manipulation_detector() -> ManipulationDetector:
+    return ManipulationDetector(
+        weights_dir=settings.MODELS_DIR / "manipulation_detector",
+        outputs_dir=settings.OUTPUTS_DIR,
+        device=settings.MODEL_DEVICE,
+    )
 
 
 @lru_cache
-def get_metadata_service() -> MetadataService:
-    return MetadataService()
+def get_model_service() -> ModelService:
+    return ModelService(
+        ai_detector=get_ai_detector(),
+        manipulation_detector=get_manipulation_detector(),
+    )
 
 
 @lru_cache
-def get_ela_service() -> ELAService:
-    return ELAService()
+def get_forensic_service() -> ForensicService:
+    return ForensicService(settings=settings)
 
 
 @lru_cache
-def get_noise_service() -> NoiseService:
-    return NoiseService()
-
-
-@lru_cache
-def get_evidence_service() -> EvidenceService:
-    return EvidenceService()
-
-
-@lru_cache
-def get_fusion_service() -> FusionService:
-    return FusionService()
+def get_fusion_engine() -> EvidenceFusionEngine:
+    return EvidenceFusionEngine()
 
 
 @lru_cache
 def get_report_service() -> ReportService:
-    return ReportService()
+    return ReportService(settings=settings)
