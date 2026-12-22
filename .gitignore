@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data, outputs, reports, models
+data/*
+!data/.gitkeep
+outputs/*
+!outputs/.gitkeep
+reports/*
+!reports/.gitkeep
+models/ai_detector/*.pt
+models/ai_detector/*.pth
+models/ai_detector/*.onnx
+models/ai_detector/*.safetensors
+models/manipulation_detector/*.pt
+models/manipulation_detector/*.pth
+models/manipulation_detector/*.onnx
+models/manipulation_detector/*.safetensors
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

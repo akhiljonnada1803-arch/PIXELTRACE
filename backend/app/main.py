@@ -1,0 +1,19 @@
+from fastapi import FastAPI
+from app.api.routes import analysis, health, reports
+from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
+from app.core.logging import configure_logging
+
+
+def create_app() -> FastAPI:
+    configure_logging(settings.LOG_LEVEL)
+    app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
+    register_exception_handlers(app)
+
+    app.include_router(health.router, prefix=settings.API_PREFIX)
+    app.include_router(analysis.router, prefix=settings.API_PREFIX)
+    app.include_router(reports.router, prefix=settings.API_PREFIX)
+    return app
+
+
+app = create_app()
