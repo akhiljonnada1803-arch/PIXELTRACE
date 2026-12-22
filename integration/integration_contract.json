@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract_name": "VERITAS Shared Model & Backend Integration Contract",
+  "contract_version": "1.0.0",
+  "aligned_with_commit": "be481e1",
+  "source_of_truth_files": [
+    "backend/app/schemas/models.py",
+    "backend/app/schemas/common.py",
+    "backend/app/schemas/analysis.py",
+    "backend/app/core/config.py",
+    "backend/app/core/exceptions.py",
+    "docs/integration_contract.md"
+  ],
+  "input_specification": {
+    "api_prefix": "/api",
+    "upload_endpoint": "POST /api/analyze",
+    "content_type": "multipart/form-data",
+    "field_name": "file",
+    "allowed_image_formats": ["JPEG", "PNG"],
+    "supported_extensions": [".jpg", ".jpeg", ".png"],
+    "normalized_storage_extensions": {
+      "JPEG": ".jpg",
+      "PNG": ".png"
+    },
+    "max_upload_size_mb_default": 10,
+    "max_upload_size_env_var": "MAX_UPLOAD_SIZE_MB",
+    "validation_rules": [
+      "Reject empty payload (HTTP 400, code: invalid_image)",
+      "Reject payload exceeding max_upload_bytes (HTTP 413, code: payload_too_large)",
+      "Verify image integrity via Pillow Image.verify() and open metadata",
+      "Reject formats outside ALLOWED_IMAGE_FORMATS (HTTP 400, code: invalid_image)",
+      "Sanitize filename and enforce path containment under data/uploads/<analysis_id>/",
+      "Compute SHA-256 of immutable original bytes and save separate working copy"
+    ],
+    "proposed_future_validations_not_yet_implemented": [
+      "Explicit max pixel count / DecompressionBombError handling",
+      "Streaming upload size check prior to buffering entire request body"
+    ],
+    "detector_method_input": {
+      "image_path": "pathlib.Path (working copy path inside data/uploads/<analysis_id>/)",
+      "analysis_id": "str (32-char lowercase hex UUID4)"
+    }
+  },
+  "detector_interface": {
+    "required_methods": {
+      "is_available": "() -> bool",
+      "predict": "(image_path: Path, analysis_id: str) -> app.schemas.models.ModelOutput"
+    },
+    "model_loading_policy": "Load model weights once at startup or lazy-init via @lru_cache singleton in backend/app/api/dependencies.py; never reload per request.",
+    "current_adapters": {
+      "ai_detector": {
+        "file": "backend/app/services/ai_detector.py",
+        "class": "AIDetectorService",
+        "owner": "Member 1",
+        "stub_model_name": "efficientnet-b0-genimage",
+        "stub_model_version": "0.1.0-stub",
+        "task": "ai_generation",
+        "status": "pending_stub"
+      },
+      "manipulation_detector": {
+        "file": "backend/app/services/manipulation_detector.py",
+        "class": "ManipulationDetectorService",
+        "owner": "Member 2",
+        "stub_model_name": "manipulation-detector",
+        "stub_model_version": "0.1.0-stub",
+        "task": "manipulation",
+        "status": "pending_stub"
+      }
+    }
+  },
+  "enums": {
+    "model_status": ["success", "unavailable", "failed"],
+    "model_task": ["ai_generation", "manipulation"],
+    "analysis_status": ["pending", "processing", "completed", "failed"],
+    "overall_assessment": [
+      "likely_authentic",
+      "likely_ai_generated",
+      "likely_manipulated",
+      "inconclusive"
+    ],
+    "recommended_prediction_labels": {
+      "ai_generation": ["real", "ai_generated", "inconclusive"],
+      "manipulation": ["authentic", "manipulated", "inconclusive"]
+    }
+  },
+  "error_codes": {
+    "invalid_image": { "http_status": 400 },
+    "analysis_not_found": { "http_status": 404 },
+    "resource_unavailable": { "http_status": 404, "notes": "501 for unimplemented report generation; 404 for missing heatmap." },
+    "payload_too_large": { "http_status": 413 },
+    "veritas_error": { "http_status": 400 }
+  },
+  "localization_artifacts": {
+    "base_directory": "outputs/",
+    "path_rule": "mask_path and heatmap_path must be relative paths inside outputs/ (e.g. '<analysis_id>/heatmap.png') or null. Path traversal outside outputs/ is rejected by GET /api/results/{analysis_id}/heatmap.",
+    "localization_available_rule": "Set true only when at least one valid mask or heatmap file has been written under outputs/."
+  },
+  "schemas": {
+    "ModelOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_name", "model_version", "task", "status"],
+      "properties": {
+        "model_name": { "type": "string", "minLength": 1 },
+        "model_version": { "type": "string", "minLength": 1 },
+        "task": { "type": "string", "enum": ["ai_generation", "manipulation"] },
+        "status": { "type": "string", "enum": ["success", "unavailable", "failed"] },
+        "prediction": { "type": ["string", "null"], "default": null },
+        "confidence": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0, "default": null },
+        "processing_time_ms": { "type": "integer", "minimum": 0, "default": 0 },
+        "localization_available": { "type": "boolean", "default": false },
+        "mask_path": { "type": ["string", "null"], "default": null },
+        "heatmap_path": { "type": ["string", "null"], "default": null },
+        "error": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "ImageInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["original_filename", "stored_format", "size_bytes", "width", "height", "sha256"],
+      "properties": {
+        "original_filename": { "type": "string" },
+        "stored_format": { "type": "string", "enum": ["JPEG", "PNG"] },
+        "size_bytes": { "type": "integer", "minimum": 1 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "AnalysisResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_id",
+        "status",
+        "overall_assessment",
+        "ai_detection",
+        "manipulation_detection",
+        "metadata",
+        "forensic_analysis",
+        "evidence_summary",
+        "created_at"
+      ],
+      "properties": {
+        "analysis_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "processing", "completed", "failed"] },
+        "overall_assessment": {
+          "type": "string",
+          "enum": ["likely_authentic", "likely_ai_generated", "likely_manipulated", "inconclusive"]
+        },
+        "image_info": { "oneOf": [{ "$ref": "#/schemas/ImageInfo" }, { "type": "null" }] },
+        "ai_detection": { "$ref": "#/schemas/ModelOutput" },
+        "manipulation_detection": { "$ref": "#/schemas/ModelOutput" },
+        "metadata": { "type": "object" },
+        "forensic_analysis": { "type": "object" },
+        "evidence_summary": { "type": "object" },
+        "created_at": { "type": "string" }
+      }
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "string" },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
