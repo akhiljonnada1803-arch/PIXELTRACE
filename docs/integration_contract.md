@@ -1,4 +1,4 @@
-# VERITAS Shared Model Integration Contract
+# PIXELTRACE Shared Model Integration Contract
 
 Maintained by **Member 4**. Implemented by **Member 1** (AI Detector) and **Member 2** (Manipulation Detector). Integrated by **Member 3** (Backend Lead).
 

@@ -1,4 +1,4 @@
-# VERITAS Member 2 — TruFor Fine-Tuning Pipeline
+# PIXELTRACE Member 2 — TruFor Fine-Tuning Pipeline
 
 Reproducible, memory-efficient fine-tuning pipeline built directly on the official **GRIP-UNINA TruFor** (`detconfcmx`) architecture and training objectives (`TruFor_repo/TruFor_train_test/lib/core/criterion*.py`).
 
@@ -87,8 +87,8 @@ member2\.venv\Scripts\python.exe -m member2.training.evaluate `
 
 Both `TruForDetector` and the backend `ManipulationDetectorService` support selecting the checkpoint without changing the API contract:
 
-- **Default (original pretrained)**: `model_mode="pretrained"` (or unset `VERITAS_TRUFOR_MODE`)
-- **Fine-tuned checkpoint**: set `VERITAS_TRUFOR_MODE=finetuned` (or pass `weights_path="member2/model/checkpoints/best_model.pth"`). If the fine-tuned checkpoint is absent, the detector safely falls back to the original pretrained checkpoint.
+- **Default (original pretrained)**: `model_mode="pretrained"` (or unset `PIXELTRACE_TRUFOR_MODE`)
+- **Fine-tuned checkpoint**: set `PIXELTRACE_TRUFOR_MODE=finetuned` (or pass `weights_path="member2/model/checkpoints/best_model.pth"`). If the fine-tuned checkpoint is absent, the detector safely falls back to the original pretrained checkpoint.
 
 ## Deviations from Official TruFor Training
 

@@ -1,4 +1,4 @@
-"""VERITAS Member 2 — Image Manipulation Detection & Localization package."""
+"""PIXELTRACE Member 2 — Image Manipulation Detection & Localization package."""
 
 from .inference import (
     TruForDetector,

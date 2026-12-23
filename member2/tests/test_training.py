@@ -1,4 +1,4 @@
-"""Automated tests for VERITAS Member 2 TruFor fine-tuning pipeline."""
+"""Automated tests for PIXELTRACE Member 2 TruFor fine-tuning pipeline."""
 
 from __future__ import annotations
 

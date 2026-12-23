@@ -1,4 +1,4 @@
-"""Cross-dataset generalization evaluation for VERITAS Member 2 (CASIA 2.0 & Columbia).
+"""Cross-dataset generalization evaluation for PIXELTRACE Member 2 (CASIA 2.0 & Columbia).
 
 Evaluates:
 - Original pretrained TruFor (`member2/model/weights/trufor.pth.tar`)
@@ -420,7 +420,7 @@ def run_cross_dataset_pipeline(
     json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     md_lines = [
-        "# VERITAS Member 2 — Cross-Dataset Generalization Report",
+        "# PIXELTRACE Member 2 — Cross-Dataset Generalization Report",
         "",
         f"- **Status**: `{overall_status}`",
         f"- **Pretrained Checkpoint**: `{pretrained_weights}` (backend default)",

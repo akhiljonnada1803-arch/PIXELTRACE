@@ -1,7 +1,7 @@
-# VERITAS
+# PIXELTRACE
 ## Product Requirements Document (PRD)
 
-**Product:** VERITAS — Digital Image Forensics & Authenticity Intelligence  
+**Product:** PIXELTRACE — Digital Image Forensics & Authenticity Intelligence  
 **Version:** 1.0  
 **Date:** 22 December 2026  
 **Status:** Initial Development Specification  
@@ -11,15 +11,15 @@
 
 # 1. Executive Summary
 
-VERITAS is an AI-powered digital image forensics platform designed to help digital forensic investigators examine the authenticity and integrity of digital images.
+PIXELTRACE is an AI-powered digital image forensics platform designed to help digital forensic investigators examine the authenticity and integrity of digital images.
 
 The platform independently analyzes whether an image is AI-generated and whether it contains signs of manipulation. It combines machine-learning predictions with traditional forensic indicators, such as metadata inconsistencies, Error Level Analysis (ELA), compression characteristics and noise patterns.
 
-Where supported by the manipulation detection model, VERITAS generates suspicious-region masks and heatmaps to visually identify potentially altered areas.
+Where supported by the manipulation detection model, PIXELTRACE generates suspicious-region masks and heatmaps to visually identify potentially altered areas.
 
 The platform combines these findings through an evidence fusion engine and produces a structured investigation report.
 
-VERITAS is designed to provide explainable forensic assessments rather than simply returning a binary fake-or-real prediction.
+PIXELTRACE is designed to provide explainable forensic assessments rather than simply returning a binary fake-or-real prediction.
 
 # 2. Problem Statement
 
@@ -37,7 +37,7 @@ Investigators need a platform that combines multiple detection approaches and pr
 
 # 3. Proposed Solution
 
-VERITAS provides a unified image investigation workflow consisting of:
+PIXELTRACE provides a unified image investigation workflow consisting of:
 
 1. AI-generated image detection.
 2. Image manipulation detection.
@@ -285,7 +285,7 @@ AI Detection Results      Manipulation Results
 
 Proposed repository structure:
 
-veritas/
+pixeltrace/
 │
 ├── backend/
 │   ├── app/
@@ -598,7 +598,7 @@ The following are not mandatory for the first hackathon version:
 
 # 18. Product Success Criteria
 
-VERITAS will be evaluated based on:
+PIXELTRACE will be evaluated based on:
 
 - Successful integration of both detection pipelines.
 - Quality of manipulation localization.
@@ -611,10 +611,10 @@ VERITAS will be evaluated based on:
 
 # 19. Product Vision
 
-VERITAS aims to move beyond conventional fake-image classification and establish an investigator-oriented digital image forensics platform.
+PIXELTRACE aims to move beyond conventional fake-image classification and establish an investigator-oriented digital image forensics platform.
 
 Its central principle is:
 
 "Don't just detect suspicious images. Investigate them, identify potential manipulation, and present the evidence behind the findings."
 
-**End of Document — VERITAS PRD v1.0**
+**End of Document — PIXELTRACE PRD v1.0**

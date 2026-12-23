@@ -1,4 +1,4 @@
-# VERITAS Member 2 — Image Manipulation Detection & Localization Dependencies
+# PIXELTRACE Member 2 — Image Manipulation Detection & Localization Dependencies
 # Note: For NVIDIA GPU support install PyTorch with the matching CUDA index first:
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 

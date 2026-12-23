@@ -1,4 +1,4 @@
-# VERITAS Member 2 — TruFor Fine-Tuning Configuration
+# PIXELTRACE Member 2 — TruFor Fine-Tuning Configuration
 # Designed for NVIDIA GeForce RTX 3050 Laptop GPU (4 GB VRAM) with automatic CPU fallback.
 
 seed: 42

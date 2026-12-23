@@ -1,4 +1,4 @@
-"""Dataset preparation, forensic validation & quality reporting CLI for VERITAS Member 2.
+"""Dataset preparation, forensic validation & quality reporting CLI for PIXELTRACE Member 2.
 
 Supports legally obtained public datasets placed under `member2/datasets/`:
 - CASIA 2.0 (`Au/`, `Tp/`, `Gt/` or `CASIA 2 Groundtruth/`)

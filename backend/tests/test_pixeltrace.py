@@ -326,7 +326,7 @@ def test_evidence_fusion_localized_conflict_overrides_authentic() -> None:
         confidence=0.67,
     )
     manip_conflict = ModelOutput(
-        model_name="veritas_manipulation_detector",
+        model_name="pixeltrace_manipulation_detector",
         model_version="trufor-1.0.0",
         task="manipulation",
         status="success",

@@ -15,7 +15,7 @@ def save_confusion_matrix_plot(
     cm: np.ndarray,
     output_path: Path,
     class_names: Sequence[str] = ("Authentic", "Manipulated"),
-    title: str = "VERITAS Manipulation Detection Confusion Matrix",
+    title: str = "PIXELTRACE Manipulation Detection Confusion Matrix",
 ) -> Path:
     """Save a publication-style confusion matrix PNG."""
     import matplotlib
@@ -147,7 +147,7 @@ def save_score_distribution_plot(
     ax.axvline(threshold, color="#264653", linestyle="--", linewidth=1.5, label=f"Threshold ({threshold:.2f})")
     ax.set_xlabel("Model Manipulation Score")
     ax.set_ylabel("Count")
-    ax.set_title("VERITAS Score Distribution")
+    ax.set_title("PIXELTRACE Score Distribution")
     ax.legend()
     ax.grid(axis="y", alpha=0.25)
 

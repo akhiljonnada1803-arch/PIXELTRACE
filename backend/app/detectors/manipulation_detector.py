@@ -17,7 +17,7 @@ class ManipulationDetector(BaseDetector):
     """Adapter for Member 2's image manipulation detection & localization model (TruFor / custom)."""
 
     task = "manipulation"
-    model_name = "veritas_manipulation_detector"
+    model_name = "pixeltrace_manipulation_detector"
     model_version = "trufor-1.0.0"
     expected_files = ["trufor.pth.tar", "model.pt", "model.pth", "manipulation.pth", "model.onnx"]
 

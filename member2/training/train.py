@@ -1,4 +1,4 @@
-"""Reproducible TruFor fine-tuning pipeline for VERITAS Member 2.
+"""Reproducible TruFor fine-tuning pipeline for PIXELTRACE Member 2.
 
 Designed for 4 GB VRAM GPUs (e.g., NVIDIA GeForce RTX 3050 Laptop GPU) using:
 - Official GRIP-UNINA TruFor architecture (`detconfcmx`: RGB + Noiseprint++ CMX)
@@ -641,7 +641,7 @@ def train(config: Dict[str, Any], resume: bool = False) -> Dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fine-tune TruFor for VERITAS Member 2.")
+    parser = argparse.ArgumentParser(description="Fine-tune TruFor for PIXELTRACE Member 2.")
     parser.add_argument(
         "--config",
         type=Path,

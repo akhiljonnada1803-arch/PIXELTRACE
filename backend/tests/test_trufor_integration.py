@@ -160,7 +160,7 @@ def test_authentic_score_converted_to_predicted_class_confidence(tmp_path: Path)
     outputs_dir.mkdir()
 
     class _AuthenticMember2Adapter:
-        model_name = "veritas_manipulation_detector"
+        model_name = "pixeltrace_manipulation_detector"
         model_version = "trufor-1.0.0"
 
         def is_available(self) -> bool:

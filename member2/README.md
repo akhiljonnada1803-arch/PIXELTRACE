@@ -1,6 +1,6 @@
-# VERITAS — Member 2: Image Manipulation Detection & Localization
+# PIXELTRACE — Member 2: Image Manipulation Detection & Localization
 
-Modular image manipulation detection, pixel-level localization, forensic visualization, evaluation, and FastAPI-ready inference package for **VERITAS – Digital Image Forensics & Authenticity Intelligence**.
+Modular image manipulation detection, pixel-level localization, forensic visualization, evaluation, and FastAPI-ready inference package for **PIXELTRACE – Digital Image Forensics & Authenticity Intelligence**.
 
 ## Overview
 
@@ -13,7 +13,7 @@ This module analyzes digital images to detect splicing, copy-move, removal, and 
 - A colorized anomaly heatmap (`manipulation_heatmap.png`) aligned to the original `(W, H)`
 - A forensic heatmap overlay on the unmodified original image (`manipulation_overlay.png`)
 - TruFor's pixel-level reliability/confidence map (`manipulation_confidence.png`)
-- A JSON-serializable response conforming to both the Member 2 specification and VERITAS's [Shared Model Integration Contract](../docs/integration_contract.md)
+- A JSON-serializable response conforming to both the Member 2 specification and PIXELTRACE's [Shared Model Integration Contract](../docs/integration_contract.md)
 
 ## Model Research & Selection
 
@@ -170,7 +170,7 @@ Example response shape (values illustrative):
 
 ```json
 {
-  "model_name": "veritas_manipulation_detector",
+  "model_name": "pixeltrace_manipulation_detector",
   "model_version": "trufor-1.0.0",
   "task": "manipulation",
   "status": "success",

@@ -1,1 +1,1 @@
-"""VERITAS Member 2 — TruFor Fine-Tuning & Training Package."""
+"""PIXELTRACE Member 2 — TruFor Fine-Tuning & Training Package."""

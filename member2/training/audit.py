@@ -580,7 +580,7 @@ def main() -> None:
         return f"{entry['mean']:+.4f} [{entry['ci95_low']:+.4f}, {entry['ci95_high']:+.4f}]"
 
     lines = [
-        "# VERITAS Member 2 — Post-Training Audit Report (TruFor on COVERAGE)",
+        "# PIXELTRACE Member 2 — Post-Training Audit Report (TruFor on COVERAGE)",
         "",
         "## 1. Evaluation Correctness Audit",
         f"- **Test sample count**: `{len(test_recs)}` (`15` authentic + `15` forged; `{split_audit['group_counts']['test']}` independent source groups)",

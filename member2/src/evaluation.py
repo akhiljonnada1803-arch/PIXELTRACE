@@ -1,4 +1,4 @@
-"""Automated detection & localization evaluation module for VERITAS Member 2.
+"""Automated detection & localization evaluation module for PIXELTRACE Member 2.
 
 Computes:
 - Detection metrics: Accuracy, Precision, Recall, F1-score, ROC-AUC (if both classes present), Confusion Matrix
@@ -287,7 +287,7 @@ def evaluate_records(
 
     report_lines = [
         "============================================================",
-        "VERITAS — Member 2 Manipulation Detection Evaluation Report",
+        "PIXELTRACE — Member 2 Manipulation Detection Evaluation Report",
         "============================================================",
         f"Model:              {det.model_name} ({det.model_version})",
         f"Device:             {det.device_name}",
@@ -339,7 +339,7 @@ def evaluate_records(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate VERITAS Member 2 manipulation detector.")
+    parser = argparse.ArgumentParser(description="Evaluate PIXELTRACE Member 2 manipulation detector.")
     parser.add_argument("--dataset-dir", type=Path, help="Path to dataset directory (CASIA2, COVERAGE, Columbia, or generic).")
     parser.add_argument("--manifest", type=Path, help="Path to pre-generated dataset JSON manifest.")
     parser.add_argument("--results-dir", type=Path, default=Path(__file__).resolve().parents[1] / "results")

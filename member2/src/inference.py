@@ -1,9 +1,9 @@
-"""VERITAS Member 2 — TruFor Image Manipulation Detection & Localization Inference.
+"""PIXELTRACE Member 2 — TruFor Image Manipulation Detection & Localization Inference.
 
 Provides:
 - `TruForDetector`: thread-safe lazy-loading wrapper around the official GRIP-UNINA TruFor model.
 - `detect_manipulation(image_path, ...)`: independent FastAPI-ready inference function returning
-  a JSON-compatible dictionary matching both the Member 2 specification and the VERITAS
+  a JSON-compatible dictionary matching both the Member 2 specification and the PIXELTRACE
   Shared Model Integration Contract (`docs/integration_contract.md`).
 - `ManipulationDetectorAdapter`: drop-in adapter matching `backend/app/services/manipulation_detector.py`
   (`is_available() -> bool`, `predict(image_path: Path, analysis_id: str) -> dict`).
@@ -54,7 +54,7 @@ DEFAULT_FINETUNED_CANDIDATES = (
 )
 DEFAULT_OUTPUTS_DIR = MEMBER2_ROOT / "outputs"
 
-MODEL_NAME = "veritas_manipulation_detector"
+MODEL_NAME = "pixeltrace_manipulation_detector"
 MODEL_VERSION = "trufor-1.0.0"
 TASK_NAME = "manipulation"
 
@@ -66,20 +66,20 @@ def _resolve_weights_path(
     """Return the first existing TruFor checkpoint path for the requested mode.
 
     Supports selecting `"pretrained"` (default) or `"finetuned"` via `model_mode` or
-    `VERITAS_TRUFOR_MODE`. Always falls back to the original pretrained checkpoint
+    `PIXELTRACE_TRUFOR_MODE`. Always falls back to the original pretrained checkpoint
     if the fine-tuned checkpoint is absent.
     """
     if explicit_path is not None:
         p = Path(explicit_path)
         return p if p.is_file() else None
 
-    mode = (model_mode or os.getenv("VERITAS_TRUFOR_MODE", "pretrained")).strip().lower()
+    mode = (model_mode or os.getenv("PIXELTRACE_TRUFOR_MODE") or os.getenv("VERITAS_TRUFOR_MODE", "pretrained")).strip().lower()
     if mode == "finetuned":
         for candidate in DEFAULT_FINETUNED_CANDIDATES:
             if candidate.is_file():
                 return candidate
         logger.warning(
-            "VERITAS_TRUFOR_MODE=finetuned requested but no fine-tuned checkpoint found; "
+            "PIXELTRACE_TRUFOR_MODE=finetuned requested but no fine-tuned checkpoint found; "
             "falling back to original pretrained TruFor weights."
         )
 
@@ -353,7 +353,7 @@ def detect_manipulation(
     """Run image manipulation detection and localization on `image_path`.
 
     Returns a JSON-serializable dictionary compatible with both the Member 2 specification
-    and VERITAS `docs/integration_contract.md` (`ModelOutput`).
+    and PIXELTRACE `docs/integration_contract.md` (`ModelOutput`).
     """
     t_start = time.perf_counter()
     det = detector or get_detector()
@@ -468,7 +468,7 @@ def detect_manipulation(
 
 
 class ManipulationDetectorAdapter:
-    """Drop-in adapter conforming to VERITAS `docs/integration_contract.md`."""
+    """Drop-in adapter conforming to PIXELTRACE `docs/integration_contract.md`."""
 
     model_name = MODEL_NAME
     model_version = MODEL_VERSION
@@ -512,7 +512,7 @@ class ManipulationDetectorAdapter:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run VERITAS Member 2 manipulation detection on an image.")
+    parser = argparse.ArgumentParser(description="Run PIXELTRACE Member 2 manipulation detection on an image.")
     parser.add_argument("image_path", type=str, help="Path to the input image.")
     parser.add_argument("--output-dir", type=str, default=str(DEFAULT_OUTPUTS_DIR))
     parser.add_argument("--analysis-id", type=str, default=None)

@@ -1,1 +1,1 @@
-"""Automated tests for VERITAS Member 2."""
+"""Automated tests for PIXELTRACE Member 2."""

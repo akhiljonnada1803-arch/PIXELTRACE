@@ -1,4 +1,4 @@
-# VERITAS Architecture
+# PIXELTRACE Architecture
 
 ## Request & Analysis Flow
 
@@ -9,7 +9,7 @@
    - `manipulation_detector` (Member 2)
    - `metadata_service`, `ela_service`, `noise_service` (Member 3)
 4. `fusion_service` combines available evidence into one of four assessments (`likely_authentic`, `likely_ai_generated`, `likely_manipulated`, `inconclusive`) without averaging uncalibrated scores.
-5. `analysis_store` persists the structured result to SQLite (`data/veritas.db`) for retrieval via `GET /api/results/{analysis_id}`.
+5. `analysis_store` persists the structured result to SQLite (`data/pixeltrace.db`) for retrieval via `GET /api/results/{analysis_id}`.
 6. `report_service` generates downloadable PDF reports via `GET /api/results/{analysis_id}/report` (Phase 4).
 
 ## Repository Layout

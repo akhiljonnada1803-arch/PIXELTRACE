@@ -199,7 +199,7 @@ def test_manipulation_detector_member2_bridge_normalization(tmp_path: Path) -> N
     Image.new("RGB", (16, 16), (255, 0, 0)).save(abs_heat)
 
     class _FakeMember2Adapter:
-        model_name = "veritas_manipulation_detector"
+        model_name = "pixeltrace_manipulation_detector"
         model_version = "trufor-1.0.0"
 
         def is_available(self) -> bool:
