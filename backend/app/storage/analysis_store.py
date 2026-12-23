@@ -168,6 +168,7 @@ class AnalysisStore:
             findings: list[ForensicFinding] = []
             artifacts: dict[str, str] = {}
             for f in inv.forensic_findings:
+                details = json.loads(f.details_json or "{}")
                 findings.append(
                     ForensicFinding(
                         module=f.module,
@@ -177,11 +178,16 @@ class AnalysisStore:
                         severity=SeverityLevel(f.severity),
                         limitations=f.limitations,
                         artifact_path=f.artifact_path,
-                        details=json.loads(f.details_json or "{}"),
+                        details=details,
                     )
                 )
                 if f.artifact_path:
                     artifacts[f.module] = f.artifact_path
+                extra_artifacts = details.get("artifacts")
+                if isinstance(extra_artifacts, dict):
+                    for key, rel in extra_artifacts.items():
+                        if isinstance(key, str) and isinstance(rel, str):
+                            artifacts[key] = rel
 
             if manip_out.localization_available and manip_out.heatmap_path:
                 artifacts["manipulation_heatmap"] = manip_out.heatmap_path

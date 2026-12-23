@@ -6,9 +6,17 @@ import type {
   ModelsStatusResponse,
 } from "../types/api";
 
-export const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ||
-  "http://127.0.0.1:8000";
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)
+  ?.trim()
+  .replace(/\/+$/, "");
+
+if (import.meta.env.PROD && !rawApiBase) {
+  console.warn(
+    "VITE_API_BASE_URL is not configured for production; defaulting to http://127.0.0.1:8000."
+  );
+}
+
+export const API_BASE_URL = rawApiBase || "http://127.0.0.1:8000";
 
 const client = axios.create({
   baseURL: API_BASE_URL,

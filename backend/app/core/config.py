@@ -21,6 +21,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
         "http://127.0.0.1:5173",
     ]
+    # Optional comma-separated production frontend origin(s), e.g. https://your-app.vercel.app
+    FRONTEND_ORIGIN: str | None = None
+    # Optional regex for preview deployments, e.g. ^https://your-app-[a-z0-9-]+\.vercel\.app$
+    CORS_ORIGIN_REGEX: str | None = None
     DATA_DIR: Path = REPO_ROOT / "data"
     OUTPUTS_DIR: Path = REPO_ROOT / "outputs"
     REPORTS_DIR: Path = REPO_ROOT / "reports"
@@ -28,6 +32,20 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        origins: list[str] = []
+        for raw in self.CORS_ORIGINS:
+            cleaned = raw.strip().rstrip("/")
+            if cleaned and cleaned not in origins:
+                origins.append(cleaned)
+        if self.FRONTEND_ORIGIN:
+            for item in self.FRONTEND_ORIGIN.split(","):
+                cleaned = item.strip().rstrip("/")
+                if cleaned and cleaned not in origins:
+                    origins.append(cleaned)
+        return origins
 
     @property
     def max_upload_bytes(self) -> int:

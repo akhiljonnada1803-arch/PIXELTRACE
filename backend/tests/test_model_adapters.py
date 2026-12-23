@@ -229,3 +229,51 @@ def test_manipulation_detector_member2_bridge_normalization(tmp_path: Path) -> N
     assert res.mask_path == "mbridge01/manipulation_mask.png"
     assert res.heatmap_path == "mbridge01/manipulation_heatmap.png"
 
+
+def test_ai_detector_recognizes_openfake_subdir_and_cors_origins(tmp_path: Path) -> None:
+    from app.core.config import Settings
+
+    weights_dir = tmp_path / "ai_detector"
+    openfake_dir = weights_dir / "openfake_swinv2"
+    openfake_dir.mkdir(parents=True)
+    outputs_dir = tmp_path / "outputs"
+    outputs_dir.mkdir()
+
+    # Only nested openfake_swinv2/model.safetensors exists (no top-level Organika weights)
+    (openfake_dir / "model.safetensors").write_bytes(b"placeholder")
+    (weights_dir / "predictor.py").write_text(
+        """
+def predict(image_path, weights_path, analysis_id, device="cpu"):
+    base_dir = (
+        weights_path.parent.parent
+        if weights_path.parent.name in {"openfake_swinv2", "siglip2", "siglip2_probe"}
+        else weights_path.parent
+    )
+    return {
+        "model_name": "openfake-swinv2-base",
+        "model_version": "openfake-t2.0",
+        "task": "ai_generation",
+        "status": "success",
+        "prediction": "real",
+        "confidence": 0.90 if (base_dir / "openfake_swinv2" / "model.safetensors").is_file() else 0.0,
+        "localization_available": False,
+    }
+""",
+        encoding="utf-8",
+    )
+
+    detector = AIDetector(weights_dir=weights_dir, outputs_dir=outputs_dir, device="cpu")
+    assert detector.is_available() is True
+    out = detector.predict(_write_dummy_image(tmp_path / "img.png"), "of01")
+    assert out.status == "success"
+    assert out.confidence == pytest.approx(0.90)
+
+    s = Settings(
+        CORS_ORIGINS=["http://localhost:5173/"],
+        FRONTEND_ORIGIN="https://pixeltrace.vercel.app/, https://alt.vercel.app",
+    )
+    assert "http://localhost:5173" in s.cors_origins_list
+    assert "https://pixeltrace.vercel.app" in s.cors_origins_list
+    assert "https://alt.vercel.app" in s.cors_origins_list
+    assert all(not o.endswith("/") for o in s.cors_origins_list)
+

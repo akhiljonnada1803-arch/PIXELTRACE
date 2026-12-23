@@ -36,6 +36,31 @@ export interface ModelOutput {
   error: string | null;
 }
 
+export interface C2PAAction {
+  action: string;
+  digital_source_type?: string;
+  description?: string;
+}
+
+export interface C2PAInfo {
+  present: boolean;
+  sdk_available?: boolean;
+  validation_state?: string;
+  signature_trusted?: boolean;
+  validation_codes?: string[];
+  manifest_count?: number;
+  issuer?: string | null;
+  common_name?: string | null;
+  claim_generator?: string | null;
+  signed_at?: string | null;
+  software_agents?: string[];
+  digital_source_types?: string[];
+  has_ai_trained_media?: boolean;
+  has_ai_composite?: boolean;
+  actions?: C2PAAction[];
+  error?: string;
+}
+
 export interface ForensicFinding {
   module: string;
   indicator_name: string;

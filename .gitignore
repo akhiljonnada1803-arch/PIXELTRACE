@@ -30,6 +30,7 @@ models/ai_detector/*.safetensors
 models/ai_detector/*.bin
 models/ai_detector/finetuned/
 models/ai_detector/siglip2/
+models/ai_detector/openfake_swinv2/
 frontend/src.zip
 models/manipulation_detector/*.pt
 models/manipulation_detector/*.pth

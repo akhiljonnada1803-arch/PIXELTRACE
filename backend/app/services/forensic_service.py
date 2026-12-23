@@ -50,6 +50,11 @@ class ForensicService:
         findings.append(noise_finding)
         if noise_finding.artifact_path:
             artifacts["noise"] = noise_finding.artifact_path
+        extra_noise_artifacts = noise_finding.details.get("artifacts")
+        if isinstance(extra_noise_artifacts, dict):
+            for key, rel in extra_noise_artifacts.items():
+                if isinstance(key, str) and isinstance(rel, str):
+                    artifacts[key] = rel
 
         compression_finding = analyze_compression(image_path)
         findings.append(compression_finding)

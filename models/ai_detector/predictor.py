@@ -1,19 +1,18 @@
-"""PIXELTRACE AI-Generated Image Detector — UnivFD-style Frozen SigLIP2 Linear Probe.
+"""PIXELTRACE AI-Generated Image Detector — OpenFake SwinV2-base (T=2.0).
 
-Uses the local frozen `SigLIP2` vision encoder (`models/ai_detector/siglip2/`) paired
-with an L2-regularized Logistic Regression head (`models/ai_detector/siglip2_probe/probe_head.npz`)
-trained on deduplicated clean + compressed/transformed real photographs (`FFHQ`, `CelebA-HQ`,
-`COCO`, `ImageNet`, `LAION-5B`, `Church`, `AFHQ`) vs modern AI generators (`SDXL`, `DALL-E 3`,
-`Midjourney v5`, `GigaGAN`) from `techjam-aigc/wildfake-eval-subset`.
+Primary model: `bendavidsteel/openfake-swinv2-base` (`models/ai_detector/openfake_swinv2/`),
+the Complex Data Lab OpenFake SwinV2-base detector (CC-BY-NC-4.0, non-commercial research use).
+Uses the official inference temperature T=2.0: `p_fake = softmax(logits / 2.0)[1]`.
 
-Held-out test set (n=302): Accuracy 83.44%, F1 0.8344, ROC-AUC 0.9127
-(vs. Organika pretrained on identical test split: Accuracy 59.27%, F1 0.3941, ROC-AUC 0.6421).
+Fallbacks (only if `openfake_swinv2` weights are absent):
+1. Frozen `SigLIP2` UnivFD linear probe (`models/ai_detector/siglip2/` + `siglip2_probe/probe_head.npz`).
+2. `Organika/sdxl-detector` (`models/ai_detector/model.safetensors`).
 """
 
 from pathlib import Path
 import threading
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import torch
 import torch.nn.functional as F
 from transformers import AutoImageProcessor, AutoModelForImageClassification
@@ -21,6 +20,8 @@ from transformers import AutoImageProcessor, AutoModelForImageClassification
 _MODEL_LOCK = threading.Lock()
 _MODEL_CACHE: dict[tuple[str, str], tuple[AutoImageProcessor, AutoModelForImageClassification]] = {}
 _PROBE_CACHE: dict[str, tuple[np.ndarray, float]] = {}
+
+_OPENFAKE_TEMPERATURE = 2.0
 
 
 def _get_model(weights_dir: Path, device: str):
@@ -52,15 +53,37 @@ def _get_probe(probe_path: Path) -> tuple[np.ndarray, float]:
 
 
 def predict(image_path: Path, weights_path: Path, analysis_id: str, device: str = "cpu") -> dict:
-    base_dir = weights_path.parent
+    base_dir = (
+        weights_path.parent.parent
+        if weights_path.parent.name in {"openfake_swinv2", "siglip2", "siglip2_probe"}
+        else weights_path.parent
+    )
+    openfake_dir = base_dir / "openfake_swinv2"
     siglip2_dir = base_dir / "siglip2"
     probe_path = base_dir / "siglip2_probe" / "probe_head.npz"
 
     with Image.open(image_path) as img:
-        rgb = img.convert("RGB")
+        rgb = ImageOps.exif_transpose(img).convert("RGB")
         rgb.load()
 
-    if probe_path.is_file() and (siglip2_dir / "model.safetensors").is_file():
+    if (openfake_dir / "model.safetensors").is_file():
+        processor, model = _get_model(openfake_dir, device)
+        inputs = processor(images=rgb, return_tensors="pt")
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with torch.inference_mode():
+            logits = model(**inputs).logits
+            probs = torch.softmax(logits / _OPENFAKE_TEMPERATURE, dim=-1)[0]
+        # Label 0 = real, Label 1 = fake (AI-generated)
+        prob_ai = float(probs[1].item())
+        if prob_ai >= 0.5:
+            pred = "ai_generated"
+            conf = round(prob_ai, 6)
+        else:
+            pred = "real"
+            conf = round(1.0 - prob_ai, 6)
+        model_name = "openfake-swinv2-base"
+        model_version = "openfake-t2.0"
+    elif probe_path.is_file() and (siglip2_dir / "model.safetensors").is_file():
         processor, model = _get_model(siglip2_dir, device)
         w, b = _get_probe(probe_path)
 

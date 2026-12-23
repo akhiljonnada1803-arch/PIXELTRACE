@@ -314,3 +314,113 @@ def test_concurrent_analyses_and_low_confidence_real_fusion(test_env) -> None:
     assert fusion.ai_assessment == AssessmentCategory.inconclusive
     assert fusion.overall_assessment == AssessmentCategory.inconclusive
 
+
+def test_evidence_fusion_localized_conflict_overrides_authentic() -> None:
+    engine = EvidenceFusionEngine()
+    ai_real = ModelOutput(
+        model_name="siglip2-univfd-probe",
+        model_version="wildfake-v1",
+        task="ai_generation",
+        status="success",
+        prediction="real",
+        confidence=0.67,
+    )
+    manip_conflict = ModelOutput(
+        model_name="veritas_manipulation_detector",
+        model_version="trufor-1.0.0",
+        task="manipulation",
+        status="success",
+        prediction="authentic",
+        confidence=0.69,
+        localization_available=True,
+        mask_path="a/mask.png",
+        heatmap_path="a/heatmap.png",
+        modification_regions=[
+            {"x_min": 281, "y_min": 1136, "x_max": 489, "y_max": 1392, "area_pixels": 21795, "area_ratio": 0.013863, "mean_score": 0.735298},
+        ],
+    )
+
+    # AI says real + TruFor global says authentic with strong localized region -> inconclusive / moderate
+    fusion = engine.fuse(ai_real, manip_conflict, [])
+    assert fusion.overall_assessment == AssessmentCategory.inconclusive
+    assert fusion.manipulation_assessment == AssessmentCategory.inconclusive
+    assert fusion.ai_assessment == AssessmentCategory.likely_authentic
+    assert fusion.uncertainty_level == UncertaintyLevel.moderate
+    assert any("localized" in item.lower() and "1.39%" in item for item in fusion.contradictory_indicators)
+    assert manip_conflict.prediction == "authentic"
+    assert manip_conflict.confidence == pytest.approx(0.69)
+
+    # Same conflict with unavailable AI detector must still yield inconclusive / moderate
+    ai_unavail = ModelOutput(
+        model_name="ai",
+        model_version="1.0",
+        task="ai_generation",
+        status="unavailable",
+    )
+    fusion_unavail = engine.fuse(ai_unavail, manip_conflict, [])
+    assert fusion_unavail.overall_assessment == AssessmentCategory.inconclusive
+    assert fusion_unavail.uncertainty_level == UncertaintyLevel.moderate
+    assert any("localized" in item.lower() for item in fusion_unavail.contradictory_indicators)
+
+    # Below threshold (small speck or low mean score) must NOT trigger conflict
+    manip_minor = manip_conflict.model_copy(
+        update={
+            "modification_regions": [
+                {"area_ratio": 0.0049, "mean_score": 0.90},
+                {"area_ratio": 0.0200, "mean_score": 0.69},
+                {"area_ratio": float("nan"), "mean_score": 0.95},
+            ]
+        }
+    )
+    fusion_minor = engine.fuse(ai_real, manip_minor, [])
+    assert fusion_minor.manipulation_assessment == AssessmentCategory.likely_authentic
+    assert fusion_minor.overall_assessment == AssessmentCategory.likely_authentic
+
+
+def test_evidence_fusion_missing_exif_not_supporting_authenticity() -> None:
+    engine = EvidenceFusionEngine()
+    ai_real = ModelOutput(
+        model_name="mock-ai",
+        model_version="1.0",
+        task="ai_generation",
+        status="success",
+        prediction="real",
+        confidence=0.90,
+    )
+    manip_auth = ModelOutput(
+        model_name="mock-manip",
+        model_version="1.0",
+        task="manipulation",
+        status="success",
+        prediction="authentic",
+        confidence=0.88,
+    )
+    missing_exif = ForensicFinding(
+        module="metadata",
+        indicator_name="EXIF Metadata Presence",
+        observed_result="No EXIF metadata tags found.",
+        interpretation="Missing EXIF metadata is common in AI-generated images, screenshots, and web-recompressed uploads.",
+        severity=SeverityLevel.low,
+        limitations="Messaging apps routinely strip EXIF from authentic photos.",
+    )
+
+    # Likely authentic: missing EXIF must NOT appear in supporting_indicators
+    fusion_auth = engine.fuse(ai_real, manip_auth, [missing_exif])
+    assert fusion_auth.overall_assessment == AssessmentCategory.likely_authentic
+    assert not any("EXIF" in item for item in fusion_auth.supporting_indicators)
+    assert any("EXIF" in item and "not evidence supporting authenticity" in item for item in fusion_auth.contradictory_indicators)
+
+    # Inconclusive with both models unavailable: missing EXIF goes to limitations, not supporting_indicators
+    ai_unavail = ModelOutput(model_name="ai", model_version="1", task="ai_generation", status="unavailable")
+    manip_unavail = ModelOutput(model_name="manip", model_version="1", task="manipulation", status="unavailable")
+    fusion_inc = engine.fuse(ai_unavail, manip_unavail, [missing_exif])
+    assert fusion_inc.overall_assessment == AssessmentCategory.inconclusive
+    assert not any("EXIF" in item for item in fusion_inc.supporting_indicators)
+    assert any("EXIF" in item for item in fusion_inc.investigation_limitations)
+
+    # Positive anomaly verdict (likely_ai_generated): missing EXIF aligns as supporting caveat
+    ai_fake = ai_real.model_copy(update={"prediction": "ai_generated", "confidence": 0.92})
+    fusion_ai = engine.fuse(ai_fake, manip_auth, [missing_exif])
+    assert fusion_ai.overall_assessment == AssessmentCategory.likely_ai_generated
+    assert any("EXIF" in item for item in fusion_ai.supporting_indicators)
+

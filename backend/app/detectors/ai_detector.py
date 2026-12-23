@@ -9,7 +9,15 @@ class AIDetector(BaseDetector):
     task = "ai_generation"
     model_name = "ai-generation-detector"
     model_version = "unloaded"
-    expected_files = ["model.safetensors", "pytorch_model.bin", "model.pt", "model.pth", "efficientnet_b0.pth", "model.onnx"]
+    expected_files = [
+        "openfake_swinv2/model.safetensors",
+        "model.safetensors",
+        "pytorch_model.bin",
+        "model.pt",
+        "model.pth",
+        "efficientnet_b0.pth",
+        "model.onnx",
+    ]
 
     def predict(self, image_path: Path, analysis_id: str) -> ModelOutput:
         return self._run_predictor(
